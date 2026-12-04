@@ -1,12 +1,25 @@
 # Setup
 
-Install the package next to Zensical:
+The package is released on GitHub, not PyPI. Pin a release in a `justfile` and install its wheel next to Zensical:
 
-```sh
-uvx --with zensical-likec4 zensical build
+```just
+zensical := "0.1.5"
+# renovate: datasource=github-releases depName=linusfr/zensical-likec4
+zensical_likec4 := "1.0.1"
+zensical_likec4_wheel := "https://github.com/linusfr/zensical-likec4/releases/download/" + zensical_likec4 + "/zensical_likec4-" + zensical_likec4 + "-py3-none-any.whl"
+
+build: c4
+    uvx --with {{ zensical_likec4_wheel }} zensical=={{ zensical }} build --clean --strict
+
+c4:
+    npx likec4 validate c4
+    rm -rf docs/c4
+    npx likec4 codegen webcomponent -o docs/assets/likec4/likec4-views.js c4
+    npx likec4 build c4 -o docs/c4 --base ./ --use-hash-history --no-build-webcomponent
+    uvx --from {{ zensical_likec4_wheel }} zensical-likec4 assets docs/assets/likec4
 ```
 
-Register the fence and the generated assets in `zensical.toml`:
+Register the generated assets and the fence in `zensical.toml`:
 
 ```toml
 [project]
@@ -22,14 +35,6 @@ custom_fences = [
 ]
 ```
 
-Generate the assets before each build:
-
-```sh
-npx likec4 codegen webcomponent -o docs/assets/likec4/likec4-views.js c4
-npx likec4 build c4 -o docs/c4 --base ./ --use-hash-history --no-build-webcomponent
-zensical-likec4 assets docs/assets/likec4
-```
-
 Then write a fence:
 
 ````markdown
@@ -37,6 +42,10 @@ Then write a fence:
 index
 ```
 ````
+
+!!! tip "Keep the pin current"
+    A Renovate custom manager for the `# renovate:` comment proposes new releases; the
+    [README](https://github.com/linusfr/zensical-likec4#usage) has the configuration.
 
 !!! tip "Different paths"
     Set `LIKEC4_MODEL_DIR` when the model is not in `c4/`, and `LIKEC4_APP_PATH` when the full-screen app is not

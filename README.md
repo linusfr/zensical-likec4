@@ -21,8 +21,43 @@ Zensical runs no MkDocs plugins, so `mkdocs-likec4` does not work there. This pa
 
 ## Usage
 
-Install the package next to Zensical, for example `uvx --with zensical-likec4 zensical build`, and register the
-fence in `zensical.toml`:
+The package is released on GitHub, not PyPI. Install the wheel of a release next to Zensical; a
+[`justfile`](https://just.systems) keeps the version in one place:
+
+```just
+zensical := "0.1.5"
+# renovate: datasource=github-releases depName=linusfr/zensical-likec4
+zensical_likec4 := "1.0.1"
+zensical_likec4_wheel := "https://github.com/linusfr/zensical-likec4/releases/download/" + zensical_likec4 + "/zensical_likec4-" + zensical_likec4 + "-py3-none-any.whl"
+
+# Build the site; unknown view IDs fail the build
+build: c4
+    uvx --with {{ zensical_likec4_wheel }} zensical=={{ zensical }} build --clean --strict
+
+# Serve the site with live reload
+serve: c4
+    uvx --with {{ zensical_likec4_wheel }} zensical=={{ zensical }} serve
+
+# Generate the diagram assets from the LikeC4 model in c4/
+c4:
+    npx likec4 validate c4
+    rm -rf docs/c4
+    npx likec4 codegen webcomponent -o docs/assets/likec4/likec4-views.js c4
+    npx likec4 build c4 -o docs/c4 --base ./ --use-hash-history --no-build-webcomponent
+    uvx --from {{ zensical_likec4_wheel }} zensical-likec4 assets docs/assets/likec4
+```
+
+`c4` writes three things. `likec4-views.js` defines the `<likec4-view>` element. `docs/c4/` is the full-screen app
+that the buttons open; hash routes keep it working on static hosts without a fallback route. The last command copies
+the stylesheet and the script that resolves button links against the open page, so links work locally, in previews
+and on the published site. Pin `likec4` in a `package.json`, and ignore the generated files:
+
+```gitignore
+docs/assets/likec4/
+docs/c4/
+```
+
+Register the assets and the fence in `zensical.toml`:
 
 ```toml
 [project]
@@ -38,17 +73,22 @@ custom_fences = [
 ]
 ```
 
-Generate the assets before each build, from the directory Zensical runs in:
+To have [Renovate](https://docs.renovatebot.com) propose new releases, add a custom manager for the comment above
+the pin in `renovate.json5`:
 
-```sh
-npx likec4 codegen webcomponent -o docs/assets/likec4/likec4-views.js c4
-npx likec4 build c4 -o docs/c4 --base ./ --use-hash-history --no-build-webcomponent
-zensical-likec4 assets docs/assets/likec4
+```json5
+{
+  customManagers: [
+    {
+      customType: "regex",
+      managerFilePatterns: ["/^justfile$/"],
+      matchStrings: ["#\\s*renovate:\\s*datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\S+ := \"(?<currentValue>[^\"]+)\""],
+    },
+  ],
+}
 ```
 
-The first command defines the `<likec4-view>` element. The second builds the full-screen app that the buttons open;
-hash routes keep it working on static hosts without a fallback route. The last copies the stylesheet and the script
-that resolves button links against the open page, so links work locally, in previews and on the published site.
+Renovate on GitLab or other hosts needs a GitHub token (`GITHUB_COM_TOKEN`) to read GitHub releases.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
