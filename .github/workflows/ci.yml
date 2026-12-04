@@ -52,10 +52,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           source bin/activate-hermit
-          semantic-release --dry --allow-no-changes --version-file --provider-opt log_order=ctime --provider-opt strip_v_tag_prefix=true \
-            --commit-analyzer-opt "patch_release_rules=fix,chore(deps)"
-          if [ ! -s .version ]; then echo "no release"; exit 0; fi
-          VERSION="$(cat .version)"
+          # A dry run writes no version file, so the version comes from its log.
+          DRY="$(semantic-release --dry --allow-no-changes --provider-opt log_order=ctime --provider-opt strip_v_tag_prefix=true \
+            --commit-analyzer-opt "patch_release_rules=fix,chore(deps)" 2>&1)"
+          echo "$DRY"
+          VERSION="$(echo "$DRY" | sed -n 's/.*new version: \([0-9][^ ]*\).*/\1/p')"
+          if [ -z "$VERSION" ]; then echo "no release"; exit 0; fi
           if gh release view "$VERSION" >/dev/null 2>&1; then echo "release $VERSION already exists"; exit 0; fi
 
           # The version lives only in the artifacts; pyproject.toml keeps 0.0.0, so releasing needs no commit.
