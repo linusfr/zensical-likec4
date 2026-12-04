@@ -5,6 +5,8 @@ on:  # yamllint disable-line rule:truthy
     branches:
       - main
   pull_request:
+  # Redeploys the live example from the latest release.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -39,6 +41,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      version: ${{ steps.release.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,6 +52,7 @@ jobs:
         run: curl -fsSL https://github.com/cashapp/hermit/releases/download/stable/install.sh | /bin/bash
 
       - name: Release
+        id: release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -64,3 +69,47 @@ jobs:
           uv version "$VERSION"
           uv build
           gh release create "$VERSION" dist/* --target "$GITHUB_SHA" --title "$VERSION" --generate-notes
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  # The live example always shows the latest release, not main.
+  pages:
+    needs: release
+    if: ${{ !failure() && !cancelled() && (needs.release.outputs.version != '' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Find the release
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: echo "version=${VERSION:-$(gh release view --json tagName -q .tagName)}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.release.outputs.version }}
+
+      - name: Install Hermit
+        run: curl -fsSL https://github.com/cashapp/hermit/releases/download/stable/install.sh | /bin/bash
+
+      - name: Build the example site
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          source bin/activate-hermit
+          sed -i "s/^site_name = \"\(.*\)\"/site_name = \"\1 $VERSION\"/" example/zensical.toml
+          just example
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: example/site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

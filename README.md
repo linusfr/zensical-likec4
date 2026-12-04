@@ -1,5 +1,11 @@
 # zensical-likec4
 
+[![Release](https://img.shields.io/github/v/release/linusfr/zensical-likec4)](https://github.com/linusfr/zensical-likec4/releases/latest)
+[![CI](https://github.com/linusfr/zensical-likec4/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/linusfr/zensical-likec4/actions/workflows/ci.yml)
+
+> **[Live example](https://linusfr.github.io/zensical-likec4/)**: the [`example/`](example) site, built from the latest
+> release.
+
 Renders [LikeC4](https://likec4.dev) diagrams in [Zensical](https://zensical.org) sites. A `likec4-view` code fence
 becomes an interactive diagram with buttons that copy a link to the view or open it in the full-screen LikeC4 app.
 
