@@ -1,0 +1,31 @@
+[project]
+name = "zensical-likec4"
+# Set from the release tag at build time.
+version = "0.0.0"
+description = "Render LikeC4 diagrams in Zensical sites from likec4-view code fences."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = ["pymdown-extensions>=10"]
+keywords = ["zensical", "likec4", "c4", "architecture", "markdown"]
+classifiers = ["Topic :: Documentation", "Topic :: Text Processing :: Markup :: Markdown"]
+
+[project.urls]
+Repository = "https://github.com/linusfr/zensical-likec4"
+
+[project.scripts]
+zensical-likec4 = "zensical_likec4.__main__:main"
+
+[dependency-groups]
+dev = ["markdown>=3.6", "ruff>=0.12"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 150
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]

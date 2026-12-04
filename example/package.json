@@ -1,0 +1,7 @@
+{
+  "name": "zensical-likec4-example",
+  "private": true,
+  "devDependencies": {
+    "likec4": "1.61.0"
+  }
+}

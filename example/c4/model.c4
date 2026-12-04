@@ -1,0 +1,35 @@
+specification {
+  element actor {
+    style {
+      shape person
+    }
+  }
+  element system
+  element container
+}
+
+model {
+  customer = actor 'Customer'
+  shop = system 'Web shop' {
+    web = container 'Storefront' 'Browser app'
+    api = container 'Orders API'
+    web -> api 'places orders'
+  }
+  customer -> shop.web 'browses'
+}
+
+views {
+  view index {
+    title 'Landscape'
+    include *
+  }
+  view shop of shop {
+    title 'Web shop'
+    include *
+  }
+  dynamic view checkout {
+    title 'Checkout'
+    customer -> shop.web 'adds items to the cart'
+    shop.web -> shop.api 'places the order'
+  }
+}

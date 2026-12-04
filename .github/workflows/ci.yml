@@ -1,0 +1,64 @@
+name: ci
+
+on:  # yamllint disable-line rule:truthy
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Hermit
+        run: curl -fsSL https://github.com/cashapp/hermit/releases/download/stable/install.sh | /bin/bash
+
+      - name: Lint
+        run: |
+          source bin/activate-hermit
+          prek run --all-files --show-diff-on-failure
+
+      - name: Test
+        run: |
+          source bin/activate-hermit
+          just test
+
+      - name: Build the example site
+        run: |
+          source bin/activate-hermit
+          just example
+
+  release:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Hermit
+        run: curl -fsSL https://github.com/cashapp/hermit/releases/download/stable/install.sh | /bin/bash
+
+      - name: Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          source bin/activate-hermit
+          semantic-release --dry --allow-no-changes --version-file --provider-opt log_order=ctime --provider-opt strip_v_tag_prefix=true \
+            --commit-analyzer-opt "patch_release_rules=fix,chore(deps)"
+          if [ ! -s .version ]; then echo "no release"; exit 0; fi
+          VERSION="$(cat .version)"
+          if gh release view "$VERSION" >/dev/null 2>&1; then echo "release $VERSION already exists"; exit 0; fi
+
+          # The version lives only in the artifacts; pyproject.toml keeps 0.0.0, so releasing needs no commit.
+          uv version "$VERSION"
+          uv build
+          gh release create "$VERSION" dist/* --target "$GITHUB_SHA" --title "$VERSION" --generate-notes
